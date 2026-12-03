@@ -152,19 +152,16 @@ class DashboardTest extends TestCase
     }
 
     #[Test]
-    public function admin_can_trigger_backup_via_post_route(): void
+    public function admin_backup_endpoint_is_disabled_and_never_runs_artisan_backup(): void
     {
-        Artisan::shouldReceive('call')
-            ->once()
-            ->with('backup:clean');
-
-        Artisan::shouldReceive('call')
-            ->once()
-            ->with('backup:run');
+        Artisan::spy();
 
         $this->postJson($this->apiV1AdminRoute('backup.database'))
-            ->assertOk()
-            ->assertJsonPath('message', 'Backup completed successfully.');
+            ->assertStatus(410)
+            ->assertJsonPath('message', 'Manual database backups are disabled. Database recovery is handled by automated infrastructure backups.');
+
+        Artisan::shouldNotHaveReceived('call', ['backup:clean']);
+        Artisan::shouldNotHaveReceived('call', ['backup:run']);
     }
 
     #[Test]

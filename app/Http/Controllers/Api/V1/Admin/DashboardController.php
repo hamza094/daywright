@@ -12,7 +12,6 @@ use Carbon\Carbon;
 use Dedoc\Scramble\Attributes\ExcludeRouteFromDocs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\Artisan;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -23,14 +22,10 @@ class DashboardController extends ApiController
     #[ExcludeRouteFromDocs]
     public function backup(): JsonResponse
     {
-        try {
-            Artisan::call('backup:clean');
-            Artisan::call('backup:run');
-
-            return $this->respondWithMessage('Backup completed successfully.');
-        } catch (Throwable $e) {
-            throw new DashboardServiceException('Backup process could not be started.', Response::HTTP_INTERNAL_SERVER_ERROR, $e);
-        }
+        return $this->respondWithMessage(
+            'Manual database backups are disabled. Database recovery is handled by automated infrastructure backups.',
+            Response::HTTP_GONE,
+        );
     }
 
     public function activities(): AnonymousResourceCollection|JsonResponse

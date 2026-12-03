@@ -81,29 +81,25 @@ class KernelScheduleTest extends TestCase
     }
 
     /** @test */
-    public function backup_clean_command_has_proper_configuration(): void
+    public function backup_clean_command_is_not_scheduled(): void
     {
         $schedule = app(Schedule::class);
         $events = $schedule->events();
 
         $backupClean = collect($events)->first(fn ($event): bool => str_contains((string) $event->command, 'backup:clean'));
 
-        $this->assertNotNull($backupClean, 'backup:clean command not found in schedule');
-        $this->assertTrue($backupClean->withoutOverlapping);
-        $this->assertTrue($backupClean->onOneServer);
+        $this->assertNull($backupClean, 'backup:clean command must remain disabled in schedule');
     }
 
     /** @test */
-    public function backup_run_command_has_proper_configuration(): void
+    public function backup_run_command_is_not_scheduled(): void
     {
         $schedule = app(Schedule::class);
         $events = $schedule->events();
 
         $backupRun = collect($events)->first(fn ($event): bool => str_contains((string) $event->command, 'backup:run'));
 
-        $this->assertNotNull($backupRun, 'backup:run command not found in schedule');
-        $this->assertTrue($backupRun->withoutOverlapping);
-        $this->assertTrue($backupRun->onOneServer);
+        $this->assertNull($backupRun, 'backup:run command must remain disabled in schedule');
     }
 
     /** @test */

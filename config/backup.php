@@ -194,12 +194,12 @@ return [
     'notifications' => [
 
         'notifications' => [
-            Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification::class => ['mail'],
-            Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification::class => ['mail'],
-            Spatie\Backup\Notifications\Notifications\CleanupHasFailedNotification::class => ['mail'],
-            Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification::class => ['mail'],
-            Spatie\Backup\Notifications\Notifications\HealthyBackupWasFoundNotification::class => ['mail'],
-            Spatie\Backup\Notifications\Notifications\CleanupWasSuccessfulNotification::class => ['mail'],
+            Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification::class => [],
+            Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification::class => [],
+            Spatie\Backup\Notifications\Notifications\CleanupHasFailedNotification::class => [],
+            Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification::class => [],
+            Spatie\Backup\Notifications\Notifications\HealthyBackupWasFoundNotification::class => [],
+            Spatie\Backup\Notifications\Notifications\CleanupWasSuccessfulNotification::class => [],
         ],
 
         /*
@@ -209,40 +209,12 @@ return [
         'notifiable' => Spatie\Backup\Notifications\Notifiable::class,
 
         'mail' => [
-            'to' => 'your@example.com',
+            'to' => null,
 
             'from' => [
-                'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-                'name' => env('MAIL_FROM_NAME', 'Example'),
+                'address' => env('MAIL_FROM_ADDRESS'),
+                'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'DayWright')),
             ],
-        ],
-
-        'slack' => [
-            'webhook_url' => '',
-
-            /*
-             * If this is set to null the default channel of the webhook will be used.
-             */
-            'channel' => null,
-
-            'username' => null,
-
-            'icon' => null,
-
-        ],
-
-        'discord' => [
-            'webhook_url' => '',
-
-            /*
-             * If this is an empty string, the name field on the webhook will be used.
-             */
-            'username' => '',
-
-            /*
-             * If this is an empty string, the avatar on the webhook will be used.
-             */
-            'avatar_url' => '',
         ],
     ],
 
