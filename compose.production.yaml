@@ -105,8 +105,7 @@ services:
       - daywright
 
     volumes:
-      # Scheduler writes logs to storage/logs/scheduler.log inside the container.
-      # Persist across container restarts so logs survive deployments.
+      # Persist Laravel storage/logs across container restarts (e.g. local/daily logs).
       - storage-logs:/var/www/html/storage/logs
       # framework/{sessions,cache,views} — persist across container restarts.
       - storage-framework:/var/www/html/storage/framework
@@ -226,10 +225,10 @@ services:
     stop_grace_period: 90s
 
     logging:
-      driver: "json-file"
+      driver: "local"
       options:
-        max-size: "5m"
-        max-file: "5"
+        max-size: "10m"
+        max-file: "3"
 
     deploy:
       resources:

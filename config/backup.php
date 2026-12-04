@@ -209,10 +209,10 @@ return [
         'notifiable' => Spatie\Backup\Notifications\Notifiable::class,
 
         'mail' => [
-            'to' => null,
+            'to' => env('MAIL_FROM_ADDRESS') ?: 'noreply@daywright.local',
 
             'from' => [
-                'address' => env('MAIL_FROM_ADDRESS'),
+                'address' => env('MAIL_FROM_ADDRESS') ?: 'noreply@daywright.local',
                 'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'DayWright')),
             ],
         ],

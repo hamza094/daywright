@@ -145,6 +145,10 @@ class Kernel extends ConsoleKernel
 
     private function schedulerLogPath(): string
     {
+        if (in_array(config('app.env'), ['staging', 'production'], true)) {
+            return '/dev/stdout';
+        }
+
         return storage_path('logs/scheduler.log');
     }
 }

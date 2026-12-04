@@ -6,6 +6,7 @@ namespace Tests\Unit\Console;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use ReflectionMethod;
 use Tests\TestCase;
 
 class KernelScheduleTest extends TestCase
@@ -198,5 +199,39 @@ class KernelScheduleTest extends TestCase
         $this->assertTrue($recoverSubs->onOneServer);
         $this->assertTrue($recoverSubs->runInBackground);
         $this->assertNotNull($recoverSubs->output);
+    }
+
+    /** @test */
+    public function scheduler_log_output_uses_file_locally_and_stdout_in_staging_and_production(): void
+    {
+        $kernel = app(\App\Console\Kernel::class);
+        $scheduleMethod = new ReflectionMethod($kernel, 'schedule');
+        $scheduleMethod->setAccessible(true);
+
+        $originalEnv = config('app.env');
+
+        try {
+            config(['app.env' => 'local']);
+            $localSchedule = new Schedule(app());
+            $scheduleMethod->invoke($kernel, $localSchedule);
+            $localEvent = collect($localSchedule->events())->first(
+                fn ($event): bool => str_contains((string) $event->command, 'schedule:message')
+            );
+            $this->assertNotNull($localEvent);
+            $this->assertSame(storage_path('logs/scheduler.log'), $localEvent->output);
+
+            foreach (['staging', 'production'] as $env) {
+                config(['app.env' => $env]);
+                $envSchedule = new Schedule(app());
+                $scheduleMethod->invoke($kernel, $envSchedule);
+                $envEvent = collect($envSchedule->events())->first(
+                    fn ($event): bool => str_contains((string) $event->command, 'schedule:message')
+                );
+                $this->assertNotNull($envEvent);
+                $this->assertSame('/dev/stdout', $envEvent->output);
+            }
+        } finally {
+            config(['app.env' => $originalEnv]);
+        }
     }
 }
