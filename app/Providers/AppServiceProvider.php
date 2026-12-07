@@ -20,6 +20,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Client\Events\ConnectionFailed;
+use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Context;
@@ -82,12 +83,7 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! app()->isProduction());
         // Model::shouldBeStrict(! app()->isProduction());
 
-        /* LogViewer::auth(function ($request) {
-        return $request->user()
-            && in_array($request->user()->email, [
-                'ressie03@example.net',
-            ]);
-        });*/
+        LogViewer::auth(fn (Request $request): bool => (bool) $request->user()?->isAdmin());
 
         Queue::failing(function (JobFailed $event): void {
             $payload = $event->job->payload();

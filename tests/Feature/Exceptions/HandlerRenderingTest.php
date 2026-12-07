@@ -195,6 +195,30 @@ class HandlerRenderingTest extends TestCase
     }
 
     #[Test]
+    public function unexpected_throwable_uses_sanitized_500_json_in_staging_and_bypasses_in_local(): void
+    {
+        $exception = new RuntimeException('SENSITIVE_DB_CREDENTIALS: password=secret123');
+        $handler = $this->app->make(Handler::class);
+        $request = Request::create('/api/v1/users/me', 'GET');
+        $request->headers->set('Accept', 'application/json');
+        $this->app->instance('request', $request);
+
+        app()->detectEnvironment(fn (): string => 'staging');
+        $stagingResponse = $handler->render($request, $exception);
+        $this->assertEquals(500, $stagingResponse->status());
+        $this->assertStringNotContainsString('SENSITIVE_DB_CREDENTIALS', $stagingResponse->getContent());
+        $stagingJson = json_decode($stagingResponse->getContent(), true);
+        $this->assertEquals('internal_server_error', $stagingJson['code']);
+        $this->assertEquals('An unexpected server error occurred.', $stagingJson['message']);
+
+        app()->detectEnvironment(fn (): string => 'local');
+        config(['app.debug' => true]);
+        $localResponse = $handler->render($request, $exception);
+        $this->assertEquals(500, $localResponse->status());
+        $this->assertStringContainsString('SENSITIVE_DB_CREDENTIALS', $localResponse->getContent());
+    }
+
+    #[Test]
     public function storage_error_returns_500_with_storage_error_code(): void
     {
         // Test S3Exception renderable directly
