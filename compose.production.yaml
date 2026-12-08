@@ -8,9 +8,9 @@
 # TLS:     Nginx terminates TLS directly (certs mounted as volume).
 #
 # Usage:
-#   export ECR_REGISTRY=123456789012.dkr.ecr.ap-southeast-2.amazonaws.com
+#   export ECR_REGISTRY=478878255704.dkr.ecr.ap-southeast-2.amazonaws.com
 #   export DOMAIN=yourdomain.com          # or put ECR_REGISTRY=..., DOMAIN=..., IMAGE_TAG=... in .env
-#   export IMAGE_TAG=$(git rev-parse --short HEAD)
+#   export IMAGE_TAG=$(git rev-parse HEAD)
 #   docker compose -f compose.production.yaml pull && \
 #   docker compose -f compose.production.yaml up -d --wait redis && \
 #   docker compose -f compose.production.yaml run --rm --no-deps --user root --entrypoint chown app -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache && \
@@ -34,7 +34,7 @@ services:
   # /var/www/html/public copy, proxies PHP requests to app:9000.
   # ============================================================================
   web:
-    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/daywright:web-${IMAGE_TAG:-latest}
+    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/daywright:web-${IMAGE_TAG:?Set IMAGE_TAG in .env or shell}
     container_name: daywright-web
     restart: unless-stopped
 
@@ -89,7 +89,7 @@ services:
   # Runs entrypoint.sh which: waits for Redis, warms caches, then execs php-fpm.
   # ============================================================================
   app:
-    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/daywright:app-${IMAGE_TAG:-latest}
+    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/daywright:app-${IMAGE_TAG:?Set IMAGE_TAG in .env or shell}
     container_name: daywright-app
     restart: unless-stopped
 
@@ -139,7 +139,7 @@ services:
   # config/horizon.php under the 'production' environment).
   # ============================================================================
   horizon:
-    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/daywright:app-${IMAGE_TAG:-latest}
+    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/daywright:app-${IMAGE_TAG:?Set IMAGE_TAG in .env or shell}
     container_name: daywright-horizon
     restart: unless-stopped
     user: "www-data"
@@ -198,7 +198,7 @@ services:
   # runs at a time (safe for future horizontal scaling).
   # ============================================================================
   scheduler:
-    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/daywright:app-${IMAGE_TAG:-latest}
+    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/daywright:app-${IMAGE_TAG:?Set IMAGE_TAG in .env or shell}
     container_name: daywright-scheduler
     restart: unless-stopped
     user: "www-data"

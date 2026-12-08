@@ -7,10 +7,10 @@ This guide covers single-EC2 production deployment using `compose.production.yam
 ## 1. Architecture Overview
 
 - **Services in `compose.production.yaml`:**
-  - `web` (`daywright-web:${IMAGE_TAG:-latest}`): Public Nginx reverse proxy & TLS terminator (`80`, `443`).
-  - `app` (`daywright-app:${IMAGE_TAG:-latest}`): Internal PHP-FPM application (`9000/tcp`, never exposed).
-  - `horizon` (`daywright-app:${IMAGE_TAG:-latest}`): Internal Laravel Horizon queue worker.
-  - `scheduler` (`daywright-app:${IMAGE_TAG:-latest}`): Internal Laravel `schedule:work` runner.
+  - `web` (`${ECR_REGISTRY}/daywright:web-${IMAGE_TAG}`): Public Nginx reverse proxy & TLS terminator (`80`, `443`).
+  - `app` (`${ECR_REGISTRY}/daywright:app-${IMAGE_TAG}`): Internal PHP-FPM application (`9000/tcp`, never exposed).
+  - `horizon` (`${ECR_REGISTRY}/daywright:app-${IMAGE_TAG}`): Internal Laravel Horizon queue worker.
+  - `scheduler` (`${ECR_REGISTRY}/daywright:app-${IMAGE_TAG}`): Internal Laravel `schedule:work` runner.
   - `redis` (`redis:7-alpine`): Internal Redis with AOF + RDB persistence (`6379/tcp`, never exposed).
 - **External AWS Services:** AWS RDS for MySQL and AWS S3 (configured via `.env.production`).
 
@@ -20,10 +20,13 @@ This guide covers single-EC2 production deployment using `compose.production.yam
 
 Two separate files control the deployment. Compose reads them for different purposes.
 
-| File                  | Read by                                                             | Purpose                                                                                                                                                                                                                                                              |
-| --------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.env` (project root) | Docker Compose at YAML parse time                                   | Compose interpolation variables: `DOMAIN`, `IMAGE_TAG`, `LETSENCRYPT_DIR`, `CERTBOT_WEBROOT`. These substitute into the YAML itself — for example `image: daywright-web:${IMAGE_TAG:-latest}` and `DOMAIN: ${DOMAIN:?...}` in the `web` container environment block. |
-| `.env.production`     | `app`, `horizon`, `scheduler` containers at startup via `env_file:` | Laravel runtime configuration and application secrets: `APP_KEY`, `DB_HOST`, `DB_PASSWORD`, `REDIS_HOST`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and all other application environment variables.                                                             |
+| File                  | Read by                                                             | Purpose                                                                                                                                                                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.env` (project root) | Docker Compose at YAML parse time                                   | Compose interpolation variables: `ECR_REGISTRY`, `DOMAIN`, `IMAGE_TAG`, `LETSENCRYPT_DIR`, `CERTBOT_WEBROOT`. These substitute into the YAML itself — for example `image: ${ECR_REGISTRY}/daywright:web-${IMAGE_TAG}` and `DOMAIN: ${DOMAIN:?...}` in the `web` container environment block. |
+| `.env.production`     | `app`, `horizon`, `scheduler` containers at startup via `env_file:` | Laravel runtime configuration and application secrets: `APP_KEY`, `DB_HOST`, `DB_PASSWORD`, `REDIS_HOST`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_URL`, and all other application environment variables.                                                                                    |
+
+> [!NOTE]
+> **AWS Credentials (`DayWrightEC2Role`):** Do **not** put static `AWS_ACCESS_KEY_ID` or `AWS_SECRET_ACCESS_KEY` credentials in `.env.production` on EC2. Leave both blank so the Laravel AWS SDK automatically obtains temporary credentials from the EC2 instance role (`DayWrightEC2Role`) via IMDSv2 (`HttpPutResponseHopLimit=2`). Always set `AWS_DEFAULT_REGION` and `AWS_BUCKET` (`AWS_URL` is optional).
 
 > [!IMPORTANT]
 > Docker Compose does **not** read `.env.production` for YAML interpolation. If you put `DOMAIN` only in `.env.production` the Nginx container will start with a blank `${DOMAIN}` and fail to load TLS certificates. `DOMAIN` must be in the project-root `.env` file (or exported as a shell variable before running `docker compose`).
@@ -37,9 +40,13 @@ Both files are Git-ignored. `.env.production.example` and `.env.example` are com
 Ensure EC2 Security Groups allow inbound `80/tcp` and `443/tcp` from the internet, and outbound `3306/tcp` to the RDS Security Group.
 
 ```bash
-# 1. Clone repository
+# 1. Clone repository and check out the approved deployment revision
 git clone <your-repo-url> /home/ubuntu/daywright
 cd /home/ubuntu/daywright
+git checkout <approved-branch-or-commit>
+
+# Verify the checked-out commit matches the CI-built full-SHA IMAGE_TAG in ECR
+git rev-parse HEAD
 
 # 2. Create shared persistent ACME webroot directory on host.
 #    Nginx will serve ACME challenge files from here; Certbot writes to it.
@@ -54,8 +61,9 @@ sudo certbot certonly --standalone \
 
 # 4. Configure Compose interpolation variables (.env) and app secrets (.env.production).
 #    See "Environment Files" section above for the distinction between these two files.
-export TAG=$(git rev-parse --short HEAD)
+export TAG=$(git rev-parse HEAD)
 cat > .env <<EOF
+ECR_REGISTRY=478878255704.dkr.ecr.ap-southeast-2.amazonaws.com
 DOMAIN=yourdomain.com
 IMAGE_TAG=${TAG}
 LETSENCRYPT_DIR=/etc/letsencrypt
@@ -63,19 +71,14 @@ CERTBOT_WEBROOT=/var/www/certbot
 EOF
 
 cp .env.production.example .env.production
-nano .env.production   # Fill in APP_KEY, DB_*, AWS_*, PADDLE_*, MAIL_*, etc.
+nano .env.production   # Fill in APP_KEY, DB_*, AWS_DEFAULT_REGION/AWS_BUCKET (leave AWS_ACCESS_KEY_ID/SECRET blank for DayWrightEC2Role), PADDLE_*, MAIL_*, etc.
 chmod 600 .env .env.production
 
-# 5. Build immutable tagged images
-#    Pass public VITE_* build arguments to BOTH builds so the Vue asset bundle
-#    and the Vite manifest stay in sync across app and web images.
-export VITE_ARGS="--build-arg VITE_PUSHER_APP_KEY=your_key \
-  --build-arg VITE_PUSHER_APP_CLUSTER=mt1 \
-  --build-arg VITE_ZOOM_SDK_KEY=your_zoom_key \
-  --build-arg VITE_SENTRY_DSN=your_sentry_dsn"
+# 5. Authenticate EC2 to Amazon ECR and pull the CI-built immutable images
+aws ecr get-login-password --region ap-southeast-2 \
+  | docker login --username AWS --password-stdin 478878255704.dkr.ecr.ap-southeast-2.amazonaws.com
 
-docker build --target runtime ${VITE_ARGS} -t daywright-app:${TAG} -t daywright-app:latest .
-docker build --target web     ${VITE_ARGS} -t daywright-web:${TAG} -t daywright-web:latest .
+docker compose -f compose.production.yaml pull
 
 # 6. Validate Compose config, start Redis, verify RDS connectivity, run initial migrations,
 #    and ONLY THEN start all services (chained with && so any failure stops startup).
@@ -152,36 +155,35 @@ sudo systemctl status certbot.timer
 
 ## 5. Deploying a New Release
 
-Always tag images with the Git commit SHA (or release tag) so the previous image remains on disk for immediate rollback.
+Always tag images with the full Git commit SHA so the previous image remains on disk for immediate rollback, and ensure the checked-out Compose configuration on EC2 comes from an approved revision compatible with the ECR image being deployed (do not assume `main` already contains the approved configuration).
 
 ```bash
 cd /home/ubuntu/daywright
 git fetch origin --tags
-# Option A: deploying a branch
-git checkout main && git pull --ff-only
-# Option B: deploying an immutable release tag (do NOT run git pull on a tag)
-# git checkout v1.2.3
+# Option A: deploying an approved branch (e.g. deployment/production-readiness or main)
+git checkout <approved-branch> && git pull --ff-only
+# Option B: deploying an immutable release tag or specific commit (do NOT run git pull)
+# git checkout <release-tag-or-commit-sha>
 
-export NEW_TAG=$(git rev-parse --short HEAD)
+# Verify the checked-out revision matches the intended full-SHA IMAGE_TAG in ECR
+export NEW_TAG=$(git rev-parse HEAD)
+echo "Deploying commit: ${NEW_TAG}"
 
-# 1. Build new immutable images (pass identical VITE_* args to both images)
-export VITE_ARGS="--build-arg VITE_PUSHER_APP_KEY=your_key \
-  --build-arg VITE_PUSHER_APP_CLUSTER=mt1 \
-  --build-arg VITE_ZOOM_SDK_KEY=your_zoom_key \
-  --build-arg VITE_SENTRY_DSN=your_sentry_dsn"
-
-docker build --target runtime ${VITE_ARGS} -t daywright-app:${NEW_TAG} .
-docker build --target web     ${VITE_ARGS} -t daywright-web:${NEW_TAG} .
+# 1. Authenticate EC2 to Amazon ECR (token is valid for 12 hours)
+aws ecr get-login-password --region ap-southeast-2 \
+  | docker login --username AWS --password-stdin 478878255704.dkr.ecr.ap-southeast-2.amazonaws.com
 
 # 2. If this release includes database migrations, take an RDS snapshot FIRST!
 #    Example via AWS CLI (or create a manual snapshot in the AWS RDS Console):
 #    aws rds create-db-snapshot \
 #      --db-instance-identifier daywright-prod \
-#      --db-snapshot-identifier "daywright-pre-${NEW_TAG}-$(date +%Y%m%d%H%M)"
+#      --db-snapshot-identifier "daywright-pre-${NEW_TAG:0:7}-$(date +%Y%m%d%H%M)"
 
-# 3. Clear any stale exported IMAGE_TAG (shell exports override .env) and update .env
+# 3. Clear any stale exported IMAGE_TAG (shell exports override .env), update .env,
+#    and pull the new immutable app-<NEW_TAG> and web-<NEW_TAG> images from ECR.
 unset IMAGE_TAG
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=${NEW_TAG}/" .env
+docker compose -f compose.production.yaml pull
 
 # 4. Normalize shared volume ownership (protects upgrades from older root-run volumes),
 #    then run additive (backward-compatible) migrations from the new image BEFORE starting
@@ -211,13 +213,14 @@ If the new release fails healthchecks or introduces a runtime regression:
 cd /home/ubuntu/daywright
 
 # 1. List available local immutable image tags
-docker images daywright-app --format "table {{.Tag}}\t{{.CreatedAt}}\t{{.Size}}"
+docker images 478878255704.dkr.ecr.ap-southeast-2.amazonaws.com/daywright --format "table {{.Tag}}\t{{.CreatedAt}}\t{{.Size}}"
 
-# 2. Clear any stale exported IMAGE_TAG and set IMAGE_TAG in .env back to the previous known-good tag
+# 2. Clear any stale exported IMAGE_TAG and set IMAGE_TAG in .env back to the previous known-good full SHA
 unset IMAGE_TAG
-sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=<PREVIOUS_TAG>/" .env
+sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=<PREVIOUS_FULL_SHA>/" .env
 
-# 3. Recreate containers using the previous image
+# 3. Pull (if pruned locally) and recreate containers using the previous image
+docker compose -f compose.production.yaml pull
 docker compose -f compose.production.yaml up -d
 docker compose -f compose.production.yaml ps
 ```
