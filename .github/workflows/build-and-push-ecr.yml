@@ -1,0 +1,127 @@
+# Builds and pushes immutable runtime (app-<sha>) and web (web-<sha>) images
+# to Amazon ECR on pushes to deployment/production-readiness.
+#
+# Note: VITE_* repository variables are inlined into the frontend bundle at
+# build time. Changing any VITE_* variable requires a new source commit to
+# produce new images, because existing immutable SHA tags in ECR are skipped.
+name: Build and Push Images to ECR
+
+on:
+  push:
+    branches:
+      - deployment/production-readiness
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-and-push-ecr-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  ECR_REGISTRY: 478878255704.dkr.ecr.ap-southeast-2.amazonaws.com
+  ECR_REPOSITORY: daywright
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+          allowed-account-ids: '478878255704'
+
+      - name: Log in to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Check if app image tag already exists in ECR
+        id: check-app
+        run: |
+          set +e
+          ERR_OUTPUT=$(aws ecr describe-images \
+            --region "${{ env.AWS_REGION }}" \
+            --repository-name "${{ env.ECR_REPOSITORY }}" \
+            --image-ids "imageTag=app-${{ github.sha }}" 2>&1 >/dev/null)
+          STATUS=$?
+          set -e
+
+          if [ "$STATUS" -eq 0 ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif echo "$ERR_OUTPUT" | grep -q "ImageNotFoundException"; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Unexpected ECR error (status $STATUS): $ERR_OUTPUT" >&2
+            exit "$STATUS"
+          fi
+
+      - name: Build and push app image (runtime)
+        if: steps.check-app.outputs.exists != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          target: runtime
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:app-${{ github.sha }}
+          build-args: |
+            VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL || '/api/v1' }}
+            VITE_APP_ENV=${{ vars.VITE_APP_ENV || 'staging' }}
+            VITE_PUSHER_APP_KEY=${{ vars.VITE_PUSHER_APP_KEY || '' }}
+            VITE_PUSHER_APP_CLUSTER=${{ vars.VITE_PUSHER_APP_CLUSTER || 'mt1' }}
+            VITE_ZOOM_SDK_KEY=${{ vars.VITE_ZOOM_SDK_KEY || '' }}
+            VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN || '' }}
+          cache-from: type=gha,scope=runtime
+          cache-to: type=gha,mode=max,scope=runtime
+
+      - name: Check if web image tag already exists in ECR
+        id: check-web
+        run: |
+          set +e
+          ERR_OUTPUT=$(aws ecr describe-images \
+            --region "${{ env.AWS_REGION }}" \
+            --repository-name "${{ env.ECR_REPOSITORY }}" \
+            --image-ids "imageTag=web-${{ github.sha }}" 2>&1 >/dev/null)
+          STATUS=$?
+          set -e
+
+          if [ "$STATUS" -eq 0 ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif echo "$ERR_OUTPUT" | grep -q "ImageNotFoundException"; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Unexpected ECR error (status $STATUS): $ERR_OUTPUT" >&2
+            exit "$STATUS"
+          fi
+
+      - name: Build and push web image (nginx)
+        if: steps.check-web.outputs.exists != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          target: web
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:web-${{ github.sha }}
+          build-args: |
+            VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL || '/api/v1' }}
+            VITE_APP_ENV=${{ vars.VITE_APP_ENV || 'staging' }}
+            VITE_PUSHER_APP_KEY=${{ vars.VITE_PUSHER_APP_KEY || '' }}
+            VITE_PUSHER_APP_CLUSTER=${{ vars.VITE_PUSHER_APP_CLUSTER || 'mt1' }}
+            VITE_ZOOM_SDK_KEY=${{ vars.VITE_ZOOM_SDK_KEY || '' }}
+            VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN || '' }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
