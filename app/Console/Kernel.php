@@ -63,24 +63,16 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->daily();
 
-        $schedule->command('backup:clean')
-            ->name('backup-clean')
-            ->onOneServer()
-            ->withoutOverlapping()
-            ->daily()
-            ->at('01:00');
-        $schedule->command('backup:run')
-            ->name('backup-run')
-            ->onOneServer()
-            ->withoutOverlapping()
-            ->daily()
-            ->at('01:30');
+        // Spatie backup:clean and backup:run are intentionally disabled;
+        // RDS automated backups and S3 handle recovery in production/staging.
 
-        $schedule->command('telescope:prune --hours=10')
-            ->name('telescope-prune')
-            ->onOneServer()
-            ->withoutOverlapping()
-            ->daily();
+        if (class_exists(\Laravel\Telescope\Telescope::class)) {
+            $schedule->command('telescope:prune --hours=10')
+                ->name('telescope-prune')
+                ->onOneServer()
+                ->withoutOverlapping()
+                ->daily();
+        }
         $schedule->command('user:profile-delete')
             ->name('user-profile-delete')
             ->onOneServer()
@@ -153,6 +145,10 @@ class Kernel extends ConsoleKernel
 
     private function schedulerLogPath(): string
     {
+        if (in_array(config('app.env'), ['staging', 'production'], true)) {
+            return '/dev/stdout';
+        }
+
         return storage_path('logs/scheduler.log');
     }
 }

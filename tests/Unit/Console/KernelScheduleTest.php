@@ -6,6 +6,7 @@ namespace Tests\Unit\Console;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use ReflectionMethod;
 use Tests\TestCase;
 
 class KernelScheduleTest extends TestCase
@@ -81,29 +82,25 @@ class KernelScheduleTest extends TestCase
     }
 
     /** @test */
-    public function backup_clean_command_has_proper_configuration(): void
+    public function backup_clean_command_is_not_scheduled(): void
     {
         $schedule = app(Schedule::class);
         $events = $schedule->events();
 
         $backupClean = collect($events)->first(fn ($event): bool => str_contains((string) $event->command, 'backup:clean'));
 
-        $this->assertNotNull($backupClean, 'backup:clean command not found in schedule');
-        $this->assertTrue($backupClean->withoutOverlapping);
-        $this->assertTrue($backupClean->onOneServer);
+        $this->assertNull($backupClean, 'backup:clean command must remain disabled in schedule');
     }
 
     /** @test */
-    public function backup_run_command_has_proper_configuration(): void
+    public function backup_run_command_is_not_scheduled(): void
     {
         $schedule = app(Schedule::class);
         $events = $schedule->events();
 
         $backupRun = collect($events)->first(fn ($event): bool => str_contains((string) $event->command, 'backup:run'));
 
-        $this->assertNotNull($backupRun, 'backup:run command not found in schedule');
-        $this->assertTrue($backupRun->withoutOverlapping);
-        $this->assertTrue($backupRun->onOneServer);
+        $this->assertNull($backupRun, 'backup:run command must remain disabled in schedule');
     }
 
     /** @test */
@@ -202,5 +199,39 @@ class KernelScheduleTest extends TestCase
         $this->assertTrue($recoverSubs->onOneServer);
         $this->assertTrue($recoverSubs->runInBackground);
         $this->assertNotNull($recoverSubs->output);
+    }
+
+    /** @test */
+    public function scheduler_log_output_uses_file_locally_and_stdout_in_staging_and_production(): void
+    {
+        $kernel = app(\App\Console\Kernel::class);
+        $scheduleMethod = new ReflectionMethod($kernel, 'schedule');
+        $scheduleMethod->setAccessible(true);
+
+        $originalEnv = config('app.env');
+
+        try {
+            config(['app.env' => 'local']);
+            $localSchedule = new Schedule(app());
+            $scheduleMethod->invoke($kernel, $localSchedule);
+            $localEvent = collect($localSchedule->events())->first(
+                fn ($event): bool => str_contains((string) $event->command, 'schedule:message')
+            );
+            $this->assertNotNull($localEvent);
+            $this->assertSame(storage_path('logs/scheduler.log'), $localEvent->output);
+
+            foreach (['staging', 'production'] as $env) {
+                config(['app.env' => $env]);
+                $envSchedule = new Schedule(app());
+                $scheduleMethod->invoke($kernel, $envSchedule);
+                $envEvent = collect($envSchedule->events())->first(
+                    fn ($event): bool => str_contains((string) $event->command, 'schedule:message')
+                );
+                $this->assertNotNull($envEvent);
+                $this->assertSame('/dev/stdout', $envEvent->output);
+            }
+        } finally {
+            config(['app.env' => $originalEnv]);
+        }
     }
 }
