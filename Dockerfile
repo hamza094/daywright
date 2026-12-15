@@ -40,8 +40,9 @@ FROM php:8.3-cli-bookworm AS vendor-builder
 WORKDIR /app
 
 # Install system tools and PHP extensions required by Composer dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    git \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        git \
     patch \
     unzip \
     libpng-dev \
@@ -78,13 +79,14 @@ FROM php:8.3-fpm-bookworm AS runtime
 WORKDIR /var/www/html
 
 # Install runtime shared libraries and build tools for PHP extensions
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpng16-16 \
-    libjpeg62-turbo \
-    libfreetype6 \
-    libwebp7 \
-    libzip4 \
-    libicu72 \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libpng16-16 \
+        libjpeg62-turbo \
+        libfreetype6 \
+        libwebp7 \
+        libzip4 \
+        libicu72 \
     default-mysql-client \
     $PHPIZE_DEPS \
     libpng-dev \
@@ -104,6 +106,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         exif \
     && pecl install redis-6.1.0 \
     && docker-php-ext-enable redis \
+    && apt-mark auto libc6-dev \
     && apt-get purge -y --auto-remove \
         $PHPIZE_DEPS \
         libpng-dev \
