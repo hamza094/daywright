@@ -27,8 +27,20 @@ jobs:
   test:
     uses: ./.github/workflows/tests.yml
 
+  lint:
+    uses: ./.github/workflows/lint.yml
+
+  lint-js:
+    uses: ./.github/workflows/lint_js.yml
+
+  static-analysis:
+    uses: ./.github/workflows/static_analysis.yml
+
+  rector:
+    uses: ./.github/workflows/rector.yml
+
   build-and-push:
-    needs: test
+    needs: [test, lint, lint-js, static-analysis, rector]
     runs-on: ubuntu-latest
     timeout-minutes: 30
 

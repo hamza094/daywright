@@ -206,7 +206,6 @@ class KernelScheduleTest extends TestCase
     {
         $kernel = app(\App\Console\Kernel::class);
         $scheduleMethod = new ReflectionMethod($kernel, 'schedule');
-        $scheduleMethod->setAccessible(true);
 
         $originalEnv = config('app.env');
 

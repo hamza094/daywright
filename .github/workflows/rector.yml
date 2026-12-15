@@ -5,6 +5,7 @@ on:
     branches:
       - master # Run only when a PR targets master
     types: [opened, synchronize, reopened]
+  workflow_call:
 
 concurrency:
   group: rector-${{ github.ref }}
