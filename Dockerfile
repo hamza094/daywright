@@ -80,6 +80,10 @@ WORKDIR /var/www/html
 
 # Install runtime shared libraries and build tools for PHP extensions
 RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade \
+        util-linux \
+        libpam0g \
+        libzstd1 \
     && apt-get install -y --no-install-recommends \
         libpng16-16 \
         libjpeg62-turbo \
