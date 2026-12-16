@@ -80,25 +80,26 @@ WORKDIR /var/www/html
 
 # Install runtime shared libraries and build tools for PHP extensions
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends --only-upgrade \
+    && apt-get install -y --no-install-recommends \
+        passwd \
+        login \
         util-linux \
         libpam0g \
         libzstd1 \
-    && apt-get install -y --no-install-recommends \
         libpng16-16 \
         libjpeg62-turbo \
         libfreetype6 \
         libwebp7 \
         libzip4 \
         libicu72 \
-    default-mysql-client \
-    $PHPIZE_DEPS \
-    libpng-dev \
-    libjpeg62-turbo-dev \
-    libfreetype6-dev \
-    libwebp-dev \
-    libzip-dev \
-    libicu-dev \
+        default-mysql-client \
+        $PHPIZE_DEPS \
+        libpng-dev \
+        libjpeg62-turbo-dev \
+        libfreetype6-dev \
+        libwebp-dev \
+        libzip-dev \
+        libicu-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j2 \
         pdo_mysql \
