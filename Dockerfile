@@ -35,7 +35,7 @@ RUN npm run build
 # ------------------------------------------------------------------------------
 # Stage 2: PHP Vendor Dependencies (Composer + Patches)
 # ------------------------------------------------------------------------------
-FROM php:8.3-cli-bookworm AS vendor-builder
+FROM php:8.3-cli-trixie AS vendor-builder
 
 WORKDIR /app
 
@@ -74,7 +74,7 @@ RUN sed -i 's/\r$//' patches/*.patch \
 # ------------------------------------------------------------------------------
 # Stage 3: Production PHP-FPM Runtime
 # ------------------------------------------------------------------------------
-FROM php:8.3-fpm-bookworm AS runtime
+FROM php:8.3-fpm-trixie AS runtime
 
 WORKDIR /var/www/html
 
@@ -86,12 +86,12 @@ RUN apt-get update \
         util-linux \
         libpam0g \
         libzstd1 \
-        libpng16-16 \
+        libpng16-16t64 \
         libjpeg62-turbo \
         libfreetype6 \
         libwebp7 \
-        libzip4 \
-        libicu72 \
+        libzip5 \
+        libicu76 \
         default-mysql-client \
         $PHPIZE_DEPS \
         libpng-dev \
