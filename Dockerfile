@@ -93,6 +93,7 @@ RUN apt-get update \
         libzip5 \
         libicu76 \
         default-mysql-client \
+        openssl \
         $PHPIZE_DEPS \
         libpng-dev \
         libjpeg62-turbo-dev \
