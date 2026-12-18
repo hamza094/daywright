@@ -112,6 +112,10 @@ RUN apt-get update \
         exif \
     && pecl install redis-6.1.0 \
     && docker-php-ext-enable redis \
+    && apt-get purge -y \
+        perl \
+        perl-modules-5.40 \
+        libperl5.40 \
     && apt-mark auto libc6-dev \
     && apt-get purge -y --auto-remove \
         $PHPIZE_DEPS \
@@ -122,30 +126,6 @@ RUN apt-get update \
         libzip-dev \
         libicu-dev \
     && rm -rf /var/lib/apt/lists/* /tmp/pear
-
-
-# Install security-fixed Module::Load 0.40 in Perl's site library.
-# Debian's package-managed Perl files remain untouched.
-RUN set -eux; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends make; \
-    mkdir -p /tmp/module-load-build; \
-    curl -fsSL \
-        https://cpan.org/authors/id/B/BI/BINGOS/Module-Load-0.40.tar.gz \
-        -o /tmp/module-load.tar.gz; \
-    tar -xzf /tmp/module-load.tar.gz -C /tmp/module-load-build; \
-    cd /tmp/module-load-build/Module-Load-0.40; \
-    perl Makefile.PL INSTALLDIRS=site; \
-    make test; \
-    make install; \
-    cd /; \
-    site_lib="$(perl -MConfig -e 'print $Config{installsitelib}')"; \
-    test "$(perl -MModule::Load -e 'print Module::Load->VERSION')" = "0.40"; \
-    test "$(perl -MModule::Load -e 'print $INC{"Module/Load.pm"}')" = "$site_lib/Module/Load.pm"; \
-    apt-get purge -y make; \
-    rm -rf /tmp/module-load-build /tmp/module-load.tar.gz; \
-    rm -rf /var/lib/apt/lists/*
-
 
 # Adopt official PHP production configuration and custom INI settings
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
