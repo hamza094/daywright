@@ -159,7 +159,7 @@ trait HandlesApiExceptions
         ));
 
         $this->renderable(function (Throwable $e): ?\Illuminate\Http\JsonResponse {
-            if (! app()->isProduction()) {
+            if (! app()->environment(['staging', 'production'])) {
                 return null;
             }
 

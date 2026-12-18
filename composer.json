@@ -21,7 +21,7 @@
     "intervention/image": "^2.5",
     "laragear/two-factor": "^3.0",
     "laravel/cashier-paddle": "^1.8",
-    "laravel/framework": "^12.41.1",
+    "laravel/framework": "^12.77",
     "laravel/helpers": "^1.4",
     "laravel/horizon": "^5.50",
     "laravel/nightwatch": "^1.30",
@@ -42,7 +42,7 @@
     "spatie/laravel-backup": "^9.3",
     "spatie/laravel-query-builder": "^7.3",
     "torann/geoip": "^3.0",
-    "vonage/client": "^3.0",
+    "vonage/client": "^4.4",
     "wendelladriel/laravel-idempotency": "^1.0"
   },
   "require-dev": {

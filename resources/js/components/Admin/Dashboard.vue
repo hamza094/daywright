@@ -176,20 +176,7 @@
                     <span class="text-secondary"><b>Database Backup</b></span>
                   </div>
                   <div class="text-secondary">
-                    <button
-                      href=""
-                      class="btn btn-outline-success w-100 btn-sm"
-                      target="_blank"
-                      :disabled="isBackingUp"
-                      @click.prevent="runBackup()">
-                      <span
-                        v-if="isBackingUp"
-                        class="spinner-border spinner-border-sm me-2"
-                        role="status"
-                        aria-hidden="true"></span>
-                      <span v-if="isBackingUp">Running...</span>
-                      <span v-else>Run Backup</span>
-                    </button>
+                    <span class="text-muted small">Managed by AWS RDS</span>
                   </div>
                 </div>
               </div>
@@ -399,7 +386,6 @@ import Stage from './Stage.vue';
 import TaskStatus from './TaskStatus.vue';
 import Chart from './Chart.vue';
 import { admin } from '../../auth';
-import { getResponseMessage } from '../../utils/apiResponse.js';
 
 export default {
   components: { Stage, TaskStatus, Chart },
@@ -411,7 +397,6 @@ export default {
       isLoadingSubscriptions: false,
       activitiesError: '',
       subscriptionsError: '',
-      isBackingUp: false,
       auth: this.$store.state.currentUser.user,
     };
   },
@@ -428,24 +413,6 @@ export default {
     this.subscriptionList();
   },
   methods: {
-    runBackup() {
-      this.$Progress.start();
-      this.isBackingUp = true;
-
-      axios
-        .post('/admin/backup/database')
-        .then((response) => {
-          this.$Progress.finish();
-          this.$vToastify.success(getResponseMessage(response) || 'Backup completed successfully.');
-        })
-        .catch((error) => {
-          this.$Progress.fail();
-          this.handleErrorResponse(error);
-        })
-        .finally(() => {
-          this.isBackingUp = false;
-        });
-    },
     subscriptionList() {
       this.isLoadingSubscriptions = true;
       this.subscriptionsError = '';

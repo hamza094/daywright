@@ -12,7 +12,7 @@ final class ConfigValidator
 
     public function validatePaddleConfig(): void
     {
-        if (! app()->isProduction() || (app()->runningInConsole() && ! self::$overrideConsoleCheckForTests)) {
+        if (! app()->environment(['staging', 'production']) || (app()->runningInConsole() && ! self::$overrideConsoleCheckForTests)) {
             return;
         }
 
